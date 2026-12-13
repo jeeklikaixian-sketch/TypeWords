@@ -1,0 +1,15 @@
+{
+  "id": "./phrases/",
+  "name": "Phrase Studio · 短语练习",
+  "short_name": "短语练习",
+  "lang": "zh-CN",
+  "start_url": "./phrases/",
+  "scope": "./phrases/",
+  "display": "standalone",
+  "theme_color": "#f5f6f8",
+  "background_color": "#f5f6f8",
+  "icons": [
+    { "src": "./phrase-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./phrase-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

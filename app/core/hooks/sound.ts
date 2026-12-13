@@ -244,7 +244,10 @@ function getVoicesAsync() {
   })
 }
 
+// TypeWords Studio, 2026-12-13: allow gesture-bound playback and error reporting.
 export interface TTsPlayOptions {
+  immediate?: boolean
+  onError?: (reason: string) => void
   rate?: number
   volume?: number
   pitch?: number
@@ -265,14 +268,17 @@ export function useTTsPlayAudio() {
     msg.pitch = options.pitch ?? 1
     msg.lang = options.lang ?? 'en-US'
     msg.onend = () => options.onEnd?.()
-    msg.onerror = () => options.onEnd?.()
-    getVoicesAsync().then((voices: any[]) => {
+    msg.onerror = event => {
+      options.onError?.(event.error)
+      options.onEnd?.()
+    }
+    const speak = (voices: SpeechSynthesisVoice[]) => {
       if (generation !== ttsPlaybackGeneration) return
       // 优先使用用户在当前浏览器配置的声色
       const browserKey = getBrowserKey()
       const savedVoiceName = settingStore?.ttsVoiceMap?.find(v => v.key === browserKey)?.voice
       if (savedVoiceName) {
-        const savedVoice = voices.find(v => v.name === savedVoiceName)
+        const savedVoice = voices.find(v => v.name === savedVoiceName && (!options.lang || v.lang === msg.lang))
         if (savedVoice) {
           msg.voice = savedVoice
           speechSynthesis.speak(msg)
@@ -280,12 +286,22 @@ export function useTTsPlayAudio() {
         }
       }
       // 回退：优先找 Emma / US，否则取第一个英文声色
-      let voiceList = voices.filter(v => v.lang === 'en-US')
-      if (voiceList && voiceList.length) {
+      let voiceList = voices.filter(v => v.lang === msg.lang)
+      if (options.lang && !voiceList.length) {
+        options.onError?.('language-unavailable')
+        options.onEnd?.()
+        return
+      }
+      if (voiceList.length) {
         msg.voice = voiceList.find(v => v.name.includes('US') || v.name.includes('Emma')) ?? voiceList[0]
       }
       speechSynthesis.speak(msg)
-    })
+    }
+    if (options.immediate) {
+      speak(speechSynthesis.getVoices())
+    } else {
+      getVoicesAsync().then((voices: SpeechSynthesisVoice[]) => speak(voices))
+    }
   }
 
   return play

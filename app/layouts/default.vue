@@ -87,6 +87,11 @@ function onMouseLeave() {
           <IconFluentTextUnderlineDouble20Regular />
           <span>{{ $t('words') }}</span>
         </NuxtLink>
+        <!-- TypeWords Studio · 2026-12-13 -->
+        <NuxtLink to="/phrases/" class="row" aria-label="短语练习">
+          <IconFluentBook20Regular />
+          <span>短语练习</span>
+        </NuxtLink>
         <NuxtLink id="article" to="/articles" class="row">
           <IconFluentBookLetter20Regular />
           <span>{{ $t('articles') }}</span>

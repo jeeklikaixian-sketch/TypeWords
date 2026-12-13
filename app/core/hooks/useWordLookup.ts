@@ -66,3 +66,11 @@ export function useWordLookup() {
     close: closeWordLookup,
   }
 }
+
+// Open the shared dictionary panel directly on standalone pages without a word API.
+export function openExternalWordLookup(e: MouseEvent, rawWord: string) {
+  e.stopPropagation()
+  const query = stripWordPunctuation(rawWord).toLowerCase()
+  if (!query) return
+  Object.assign(wordLookupState, { visible: true, loading: false, notFound: true, queryWord: query, data: null })
+}

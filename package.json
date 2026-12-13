@@ -5,10 +5,10 @@
     "dev": "nuxt dev",
     "start": "nuxt dev",
     "build": "nuxt build",
-    "generate": "nuxt generate",
+    "generate": "nuxt generate && node scripts/build-phrase-offline.mjs",
     "preview": "nuxt preview",
     "i18n:write": "gulp i18nWrite",
-    "test": ""
+    "test": "node --test tests/phrases.test.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.4",

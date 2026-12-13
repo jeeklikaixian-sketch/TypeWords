@@ -196,6 +196,8 @@ useSeoMeta({
         </nav>
         <!-- Actions -->
         <div class="ml-auto flex items-center gap-2 text-[var(--hw-text-2)]">
+          <!-- TypeWords Studio · 2026-12-13 -->
+          <NuxtLink to="/phrases/" class="font-medium text-[var(--hw-text)] no-underline whitespace-nowrap">短语练习</NuxtLink>
           <!-- GitHub -->
           <a
             class="flex center gap-1 text-[var(--hw-text-2)] no-underline"

@@ -9,6 +9,8 @@
  * - 短语列表
  * - 近义词 / 词源 / 关联词
  */
+// TypeWords Studio · 2026-12-13: connect eligible words to their phrase lessons.
+import { library } from '@/features/phrases/library'
 import type { Word } from '@/core/types/types.ts'
 import { getDefaultWord } from '@/core/types/func.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -43,6 +45,7 @@ const emit = defineEmits<{
   wrong: []
 }>()
 
+const phraseLessons = computed(() => library.filter(item => item.word === props.word.word?.toLowerCase()))
 const settingStore = useSettingStore()
 const router = useRouter()
 const ttsPlayAudio = useTTsPlayAudio()
@@ -182,6 +185,13 @@ defineExpose({ startPracticeSentence, playSentence })
         </div>
       </div>
     </template>
+
+    <div v-if="showDetails && !effective.isWordMasked && phraseLessons.length" class="flex items-center flex-wrap gap-3 my-2">
+      <span class="label">短语练习</span>
+      <NuxtLink v-for="lesson in phraseLessons" :key="lesson.id" :to="{ path: '/phrases/', query: { lesson: lesson.id } }">
+        {{ lesson.phrase }} ↗
+      </NuxtLink>
+    </div>
 
     <!-- 短语列表 -->
     <template v-if="word?.phrases?.length">

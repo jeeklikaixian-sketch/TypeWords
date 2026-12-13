@@ -1,0 +1,372 @@
+<script setup lang="ts">
+// TypeWords Studio · 2026-12-13 · GPL-3.0
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { library, scenes, type Scene } from '@/features/phrases/library'
+import { modeLabels, type Mode } from '@/features/phrases/progress'
+import { usePhraseSession } from '@/features/phrases/usePhraseSession'
+import { getPracticeInputCharacterStates } from '@/core/composables/practice-words/visible-word-typing'
+import { useTTsPlayAudio } from '@/core/hooks/sound'
+
+import WordLookupPopover from '@/components/word/WordLookupPopover.vue'
+import { closeWordLookup, openExternalWordLookup } from '@/core/hooks/useWordLookup'
+import { splitEnglishText } from '@/core/utils/wordLookup'
+
+definePageMeta({ layout: 'empty' })
+const base = useRuntimeConfig().app.baseURL
+useHead({
+  title: '短语练习 · Phrase Studio',
+  link: [
+    { rel: 'manifest', href: base + 'phrase-studio.webmanifest' },
+    { rel: 'apple-touch-icon', href: base + 'phrase-icon-192.png' },
+  ],
+  meta: [{ name: 'theme-color', content: '#f5f6f8' }],
+})
+const {
+  current,
+  item,
+  expected,
+  completed,
+  mistakes,
+  review,
+  queue,
+  position,
+  answer,
+  result,
+  field,
+  ready,
+  busy,
+  warning,
+  hasAnswer,
+  study,
+  move,
+  beginReview,
+  submit,
+  focusField,
+} = usePhraseSession()
+const route = useRoute()
+const router = useRouter()
+watch([ready, () => route.query.lesson], ([loaded, id]) => {
+  if (!loaded || typeof id !== 'string' || !library.some(entry => entry.id === id)) return
+  study(id, 'copy', 'phrase')
+  const { lesson, ...remaining } = route.query
+  void router.replace({ query: remaining, hash: route.hash })
+})
+const groups = scenes.map(scene => ({ scene, entries: library.filter(entry => entry.scene === scene) }))
+const modeKeys = Object.keys(modeLabels) as Mode[]
+const directoryOpen = ref(false)
+const reveal = ref(false)
+const related = computed(() => library.filter(entry => entry.word === item.value.word && entry.id !== item.value.id))
+const typed = computed(() => getPracticeInputCharacterStates(answer.value, expected.value, true))
+const promptTokens = computed(() => {
+  let offset = 0
+  return splitEnglishText(expected.value).map(token => {
+    const characters = [...token.text].map((letter, index) => ({ letter, index: offset + index }))
+    offset += token.text.length
+    return { ...token, characters }
+  })
+})
+const progressLabel = computed(() => completed.value.size + ' / ' + library.length)
+const play = useTTsPlayAudio()
+const audioNotice = ref('')
+const offlineReady = ref(false)
+
+function listen() {
+  if (typeof speechSynthesis === 'undefined') {
+    audioNotice.value = '此浏览器未提供系统朗读，可切换到跟打或默写。'
+    return
+  }
+  audioNotice.value = ''
+  speechSynthesis.resume()
+  play(expected.value, {
+    immediate: true,
+    lang: 'en-GB',
+    onError: reason => {
+      if (reason !== 'interrupted' && reason !== 'canceled')
+        audioNotice.value = '朗读未能播放，请检查系统英语语音或切换练习模式。'
+    },
+  })
+}
+
+function chooseScene(scene: Scene) {
+  const entry = groups.find(group => group.scene === scene)!.entries
+  study((entry.find(row => !completed.value.has(row.id)) ?? entry[0]).id)
+  directoryOpen.value = false
+}
+function chooseItem(id: string) {
+  study(id)
+  directoryOpen.value = false
+}
+function openReview() {
+  beginReview()
+  directoryOpen.value = false
+}
+function previous() {
+  move(-1)
+  focusField()
+}
+function next() {
+  if (position.value < queue.value.length - 1) move(1)
+  else if (review.value) {
+    if (mistakes.value.length) beginReview()
+    else study(item.value.id)
+  } else chooseScene(scenes[(scenes.indexOf(item.value.scene) + 1) % scenes.length])
+  focusField()
+}
+function confirmInput() {
+  if (result.value === 'right') next()
+  else if (result.value !== 'wrong') void submit()
+}
+watch(current, () => {
+  closeWordLookup()
+  audioNotice.value = ''
+  reveal.value = false
+})
+onMounted(async () => {
+  if (import.meta.dev || !('serviceWorker' in navigator) || !window.isSecureContext) return
+  try {
+    const registration = await navigator.serviceWorker.register(base + 'phrases/sw.js', { scope: base + 'phrases/' })
+    const updateStatus = () => {
+      offlineReady.value = !!registration.active && registration.active.state === 'activated'
+    }
+    updateStatus()
+    const worker = registration.installing ?? registration.waiting ?? registration.active
+    worker?.addEventListener('statechange', updateStatus)
+  } catch {
+    /* Online practice remains available. */
+  }
+})
+onBeforeUnmount(() => {
+  closeWordLookup()
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+})
+</script>
+
+<template>
+  <div class="studio" lang="zh-CN">
+    <header class="studio-nav">
+      <div class="nav-inner">
+        <NuxtLink to="/" class="brand" aria-label="回到 TypeWords 首页">
+          <span class="brand-mark" aria-hidden="true">P<span>.</span></span> Phrase Studio
+        </NuxtLink>
+        <nav aria-label="学习模块">
+          <NuxtLink to="/words">单词</NuxtLink><span aria-current="page">短语</span
+          ><NuxtLink to="/articles">文章</NuxtLink>
+        </nav>
+      </div>
+    </header>
+    <main class="workspace">
+      <div class="page-title">
+        <h1>短语练习</h1>
+        <div class="completion">
+          <span
+            >已练短语 <strong>{{ progressLabel }}</strong></span
+          >
+          <progress :value="completed.size" :max="library.length" aria-label="已练短语"></progress>
+        </div>
+      </div>
+      <div class="columns">
+        <aside aria-label="练习目录" class="directory">
+          <div class="directory-title">
+            <h2>练习目录</h2>
+            <button
+              class="disclose"
+              :aria-expanded="directoryOpen"
+              aria-controls="scene-list"
+              @click="directoryOpen = !directoryOpen"
+            >
+              {{ directoryOpen ? '收起' : '展开' }}
+            </button>
+          </div>
+          <div id="scene-list" class="scene-list" :class="{ open: directoryOpen }">
+            <section v-for="group in groups" :key="group.scene">
+              <button
+                class="scene"
+                :class="{ selected: group.scene === item.scene && !review }"
+                @click="chooseScene(group.scene)"
+              >
+                <span>{{ group.scene }}</span
+                ><small
+                  >{{ group.entries.filter(row => completed.has(row.id)).length }} / {{ group.entries.length }}</small
+                >
+              </button>
+              <ul v-if="group.scene === item.scene && !review">
+                <li v-for="row in group.entries" :key="row.id">
+                  <button :aria-current="row.id === item.id ? 'step' : undefined" @click="chooseItem(row.id)">
+                    <span class="dot" :class="{ done: completed.has(row.id) }"></span
+                    >{{ current.mode === 'copy' ? row.phrase : row.meaning }}
+                  </button>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <button
+            class="review-button"
+            :disabled="!mistakes.length || busy"
+            @click="openReview"
+          >
+            <span>错题复习</span><b>{{ mistakes.length }}</b>
+          </button>
+        </aside>
+        <div class="study-pane">
+          <section class="practice-card" aria-label="当前练习">
+            <div class="practice-top">
+              <span class="location"
+                ><i></i>{{ review ? '错题复习' : item.scene }}<span class="divider">/</span>{{ position + 1 }} ·
+                {{ queue.length }}</span
+              >
+              <div class="target" role="group" aria-label="练习内容">
+                <button
+                  v-for="t in ['phrase', 'sentence'] as const"
+                  :key="t"
+                  :aria-pressed="current.target === t"
+                  @click="study(item.id, current.mode, t)"
+                >
+                  {{ t === 'phrase' ? '短语' : '整句' }}
+                </button>
+              </div>
+            </div>
+            <div class="prompt">
+              <div class="english" v-if="hasAnswer" lang="en-GB">
+                <template v-for="(token, tokenIndex) in promptTokens" :key="tokenIndex">
+                  <button
+                    v-if="token.isWord"
+                    type="button"
+                    class="lookup-word"
+                    :aria-label="'查词 ' + token.text"
+                    @click="openExternalWordLookup($event, token.text)"
+                  ><span
+                      v-for="{ letter, index } in token.characters"
+                      :key="index"
+                      :class="{
+                        good: current.mode === 'copy' && typed[index]?.isCorrect,
+                        bad: current.mode === 'copy' && typed[index] && !typed[index].isCorrect,
+                      }"
+                    >{{ letter }}</span></button><span v-else>{{ token.text }}</span>
+                </template>
+              </div>
+              <div v-else-if="current.mode === 'recall'" class="memory">
+                {{ current.target === 'sentence' ? item.translation : item.meaning }}
+              </div>
+              <div v-else class="memory">听音写{{ current.target === 'sentence' ? '句子' : '短语' }}</div>
+              <p v-if="hasAnswer && current.target === 'sentence'" class="pattern">
+                {{ item.parts.map(([role]) => role).join(' + ') }}
+              </p>
+              <p v-if="hasAnswer">{{ current.target === 'sentence' ? item.translation : item.meaning }}</p>
+              <button v-if="current.mode !== 'recall' || hasAnswer" class="audio" @click="listen">
+                <span aria-hidden="true">▷</span> {{ current.mode === 'listen' ? '播放题目' : '听发音' }}
+              </button>
+              <p v-if="audioNotice" role="status">{{ audioNotice }}</p>
+            </div>
+            <div class="modes" role="group" aria-label="练习方式">
+              <button
+                v-for="mode in modeKeys"
+                :key="mode"
+                :aria-pressed="current.mode === mode"
+                @click="study(item.id, mode)"
+              >
+                {{ modeLabels[mode] }}
+              </button>
+            </div>
+            <form @submit.prevent="confirmInput">
+              <label for="phrase-answer">{{
+                current.mode === 'copy'
+                  ? '照着上方英文输入'
+                  : current.mode === 'listen'
+                    ? '输入你听到的英文'
+                    : '根据中文写出英文'
+              }}</label>
+              <div class="answer-row">
+                <input
+                  id="phrase-answer"
+                  ref="field"
+                  v-model="answer"
+                  type="text"
+                  lang="en"
+                  dir="ltr"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  autocomplete="off"
+                  enterkeyhint="done"
+                  placeholder="在这里输入英文…"
+                  :readonly="result === 'right'"
+                  @input="result = null"
+                  @keydown.enter="($event.isComposing || $event.keyCode === 229) && $event.preventDefault()"
+                />
+                <button class="primary" :disabled="!ready || busy || !answer.trim() || result === 'wrong'">
+                  {{ result === 'right' ? '继续' : '检查' }} <span aria-hidden="true">↵</span>
+                </button>
+              </div>
+              <div class="feedback" role="status">
+                <span v-if="result === 'right'" class="success">{{
+                  review &&
+                  !mistakes.some(
+                    row => row.id === item.id && row.mode === current.mode && row.target === current.target
+                  )
+                    ? '答对了，已完成这道错题。'
+                    : '答对了！'
+                }}</span>
+                <span v-else-if="result === 'wrong'" class="error"
+                  >再试一次，已加入错题复习。<button
+                    v-if="!hasAnswer"
+                    type="button"
+                    class="hint"
+                    @click="reveal = !reveal"
+                  >
+                    {{ reveal ? '收起答案' : '看答案' }}
+                  </button></span
+                >
+                <span v-if="reveal && result === 'wrong'" class="hint-answer" lang="en">{{ expected }}</span>
+              </div>
+            </form>
+            <div class="steps">
+              <button
+                @click="previous"
+                :disabled="position < 1 || busy"
+              >
+                ← 上一题
+              </button>
+              <button @click="next" :disabled="busy">
+                {{
+                  position < queue.length - 1
+                    ? '下一题'
+                    : review
+                      ? mistakes.length
+                        ? '再练错题'
+                        : '返回课程'
+                      : '下一组'
+                }}
+                →
+              </button>
+            </div>
+          </section>
+          <section v-if="hasAnswer" class="notes">
+            <h2>句子拆解</h2>
+            <div class="parts" :aria-label="'例句：' + item.parts.map(part => part[1]).join(' ')">
+              <div v-for="([role, text], i) in item.parts" :key="i" :class="'part p' + i">
+                <strong lang="en">{{ text }}</strong
+                ><span>{{ role }}</span>
+              </div>
+            </div>
+            <p>{{ item.note }}</p>
+            <div class="associations">
+              <span class="word-label">核心词</span><strong lang="en">{{ item.word }}</strong
+              ><span>{{ item.wordMeaning }}</span> <span class="word-label">搭配</span
+              ><strong lang="en">{{ item.phrase }}</strong
+              ><span>{{ item.meaning }}</span>
+            </div>
+            <div v-if="related.length" class="related">
+              <span>同词搭配</span
+              ><button v-for="row in related" :key="row.id" @click="chooseItem(row.id)">{{ row.phrase }} ↗</button>
+            </div>
+          </section>
+          <p v-if="warning" class="storage-note" role="alert">{{ warning }}</p>
+          <footer>本机学习进度<span v-if="offlineReady"> · 已可离线练习</span></footer>
+        </div>
+      </div>
+    </main>
+    <WordLookupPopover british />
+  </div>
+</template>
+
+<style scoped src="../features/phrases/studio.css"></style>

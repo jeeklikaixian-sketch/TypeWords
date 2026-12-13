@@ -17,7 +17,8 @@ export default defineNuxtPlugin(async nuxtApp => {
     })()
   }
 
-  if ('serviceWorker' in navigator) {
+  // TypeWords Studio · 2026-12-13: the phrase page registers its own scoped offline worker.
+  if ('serviceWorker' in navigator && !location.pathname.startsWith(withAppBaseURL('/phrases'))) {
     window.addEventListener('load', () => {
       navigator.serviceWorker
         .register(withAppBaseURL('/service-worker.js'))

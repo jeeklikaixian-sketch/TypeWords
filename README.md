@@ -1,3 +1,28 @@
+## TypeWords Studio · 短语练习
+
+本派生版本基于 [TypeWords](https://github.com/zyronon/TypeWords)，保留原项目署名与 [GPL-3.0 许可证](LICENSE)。原版基线为 `1bcc2a2`，本地标签为 `upstream-baseline-1bcc2a2`，独立开发分支为 `studio/phrases`。
+
+使用 Node.js 24 和 pnpm 11 安装锁定依赖。日常开发可启动热更新预览。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run dev --host localhost
+```
+
+打开 [短语练习](http://localhost:5567/phrases/)。若当前环境的文件监听报错，可用静态预览。测试需要 Node.js 24。
+
+```sh
+npm test
+npm run generate
+python3 -m http.server 5568 --bind localhost --directory .output/public
+```
+
+打开 [静态预览](http://localhost:5568/phrases/)。首次在线加载并显示「已可离线练习」后，可离线打开短语练习。部署到 HTTPS 后可用浏览器添加到主屏幕。听写使用系统语音，离线发音取决于设备的语音包。学习记录保存在当前浏览器。
+
+开发阶段、验证范围与同步方案见[开发计划](docs/studio-plan.md)。以下为上游项目说明。
+
+---
+
 <h1 align=center>
   <img src="https://github.com/user-attachments/assets/9d626e0f-0601-4640-8981-ad66d8ac4853" alt="TypeWords" style="width: 500px;"/>
 </h1>

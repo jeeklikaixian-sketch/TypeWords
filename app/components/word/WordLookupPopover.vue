@@ -3,7 +3,7 @@ import { BaseIcon, Close, VolumeIcon } from '@/base'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingStore } from '@/core/stores/setting.ts'
-import { usePlayWordAudio } from '@/core/hooks/sound.ts'
+import { usePlayWordAudio, useTTsPlayAudio } from '@/core/hooks/sound.ts'
 import { closeWordLookup, wordLookupState } from '@/core/hooks/useWordLookup.ts'
 import { openWordCollectPicker } from '@/core/hooks/useWordCollectPicker.ts'
 import { getDefaultWord } from '@/core/types/func.ts'
@@ -11,13 +11,25 @@ import TranslationList from './TranslationList.vue'
 
 const { t: $t } = useI18n()
 const settingStore = useSettingStore()
-const playWordAudio = usePlayWordAudio()
+const props = defineProps<{ british?: boolean }>()
+const playDefaultAudio = usePlayWordAudio()
+const playTts = useTTsPlayAudio()
+const audioError = ref(false)
+function playWordAudio(word: string) {
+  if (!props.british) return playDefaultAudio(word)
+  audioError.value = typeof speechSynthesis === 'undefined'
+  if (audioError.value) return
+  speechSynthesis.resume()
+  playTts(word, { lang: 'en-GB', immediate: true, onError: reason => {
+    if (reason !== 'interrupted' && reason !== 'canceled') audioError.value = true
+  } })
+}
 const popover = ref<HTMLElement | null>(null)
 const dictionaryTabs = [
   { value: 'youdao', label: '有道词典' },
   { value: 'iciba', label: '金山词霸' },
 ] as const
-const activeDictionary = ref<(typeof dictionaryTabs)[number]['value']>('youdao')
+const activeDictionary = ref<(typeof dictionaryTabs)[number]['value']>('iciba')
 const dictionaryLabel = computed(() => dictionaryTabs.find(tab => tab.value === activeDictionary.value)!.label)
 const dictionaryUrl = computed(() => {
   const word = encodeURIComponent(wordLookupState.queryWord)
@@ -112,7 +124,8 @@ onUnmounted(() => {
 watch(
   () => [wordLookupState.visible, wordLookupState.loading, wordLookupState.queryWord],
   () => {
-    activeDictionary.value = 'youdao'
+    activeDictionary.value = 'iciba'
+    audioError.value = false
   }
 )
 
@@ -151,12 +164,13 @@ watch(
           <div class="flex items-center gap-2 flex-wrap pr-5">
             <span class="text-lg font-medium">{{ wordLookupState.queryWord }}</span>
             <VolumeIcon :simple="true" :cb="() => playWordAudio(wordLookupState.queryWord)" />
-            <BaseIcon v-if="collectTarget" @click="openCollect" :title="$t('collect_to_dict')">
+            <BaseIcon v-if="collectTarget && !british" @click="openCollect" :title="$t('collect_to_dict')">
               <IconFluentStarAdd16Regular />
             </BaseIcon>
           </div>
           <div class="mt-1 mb-3 flex items-center gap-3 flex-wrap text-sm">
-            <span class="color-gray">暂未收录</span>
+            <span v-if="!british" class="color-gray">暂未收录</span>
+            <span v-else class="color-gray">英式朗读</span>
             <div role="tablist" aria-label="查词词典" class="dictionary-tabs ml-auto">
               <button
                 v-for="tab in dictionaryTabs"
@@ -181,7 +195,14 @@ watch(
             role="tabpanel"
             :aria-labelledby="`word-lookup-tab-${activeDictionary}`"
           >
+            <p v-if="audioError" role="status">当前设备无法播放英式语音，可查看词典的英式音标。</p>
+            <p v-if="activeDictionary === 'youdao'" class="text-sm">
+              <a :href="dictionaryUrl" target="_blank" rel="noopener noreferrer" class="text-link">
+                打开有道词典查看释义和英式音标 ↗
+              </a>
+            </p>
             <iframe
+              v-else
               :key="dictionaryUrl"
               :src="dictionaryUrl"
               :title="`${dictionaryLabel}：${wordLookupState.queryWord}`"
