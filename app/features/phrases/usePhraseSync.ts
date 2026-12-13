@@ -1,3 +1,4 @@
+import { captureMailReturn, takeMailReturn } from './mailReturn'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { createClient, type Session } from '@supabase/supabase-js'
 import { get, update } from 'idb-keyval'
@@ -19,16 +20,45 @@ const key = (id: string) => 'typewords-studio:phrase-attempts:v1:' + id
 export function usePhraseSync(url: string, publishableKey: string) {
   const enabled = Boolean(url && publishableKey)
   const client = enabled && import.meta.client ? createClient(url, publishableKey, {
-    auth: { storageKey: 'typewords-studio:sync-auth' },
+    auth: { detectSessionInUrl: false, storageKey: 'typewords-studio:sync-auth' },
   }) : null
   const session = shallowRef<Session | null>(null)
   const rows = ref<Attempt[]>([])
   const status = ref('')
-  if (client) {
-    const params = new URLSearchParams(location.hash.slice(1))
-    const code = params.get('error_code') || new URLSearchParams(location.search).get('error_code')
-    if (code || params.has('error')) status.value = code === 'otp_expired'
-      ? '登录链接已过期或已使用，请重新申请。' : '登录链接验证失败，请使用最新邮件中的链接。'
+  const mailVerified = ref(false)
+  async function finishMailReturn() {
+    if (!client) return
+    captureMailReturn()
+    const result = takeMailReturn()
+    if (!result) return
+    working.value = true
+    authNote.value = '正在验证登录链接…'
+    try {
+      if (!result.tokens) {
+        authNote.value = result.error === 'otp_expired'
+          ? '登录链接已过期或已使用，请从首次设置入口申请新链接。'
+          : '登录信息不完整，请用 Safari 打开最新邮件里的原始链接。'
+        return
+      }
+      const verified = await client.auth.getUser(result.tokens.access_token)
+      if (verified.error || !verified.data.user) {
+        authNote.value = verified.error?.status ? '链接验证失败，请使用最新邮件里的有效链接。' : '无法连接验证服务，请检查网络。'
+        return
+      }
+      const { data, error } = await client.auth.setSession(result.tokens)
+      if (error || !data.session || data.session.user.id !== verified.data.user.id) {
+        authNote.value = '未能保存登录状态，请检查 Safari 是否允许网站存储数据。'
+        return
+      }
+      session.value = data.session
+      mailVerified.value = true
+      authNote.value = '邮箱已验证，请核对上方账号并设置学习密码。'
+    } catch {
+      authNote.value = '登录未完成，请检查网络和浏览器的网站存储设置。'
+    } finally {
+      working.value = false
+      requestAnimationFrame(() => document.getElementById('phrase-account')?.scrollIntoView({ block: 'center' }))
+    }
   }
   const syncing = ref(false)
   const signedIn = computed(() => !!session.value)
@@ -201,6 +231,7 @@ export function usePhraseSync(url: string, publishableKey: string) {
         void sync()
       }, 0)
     })
+    void finishMailReturn()
     window.addEventListener('online', sync)
     window.addEventListener('focus', sync)
     const interval = setInterval(sync, 30000)
@@ -214,5 +245,5 @@ export function usePhraseSync(url: string, publishableKey: string) {
     }
   })
   onUnmounted(() => cleanUp?.())
-  return { account, working, authNote, passwordAuth, sending, remaining, enabled, signedIn, progress, syncing, status, add, sync, login, logout }
+  return { mailVerified, account, working, authNote, passwordAuth, sending, remaining, enabled, signedIn, progress, syncing, status, add, sync, login, logout }
 }

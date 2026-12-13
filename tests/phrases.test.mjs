@@ -29,3 +29,16 @@ test('mistakes survive a correction until a clean review of the same target and 
   state = record(state, ex, true, true)
   assert.deepEqual(state[key], { ...ex, correct: 2, mistakes: 1, review: false })
 })
+
+import { readMailReturn } from '../app/features/phrases/mailReturn.ts'
+
+test('mail return handles complete, partial and expired links only on phrase routes', () => {
+  const parse = suffix => readMailReturn(new URL('https://example.org/TypeWords/phrases/' + suffix))
+  assert.deepEqual(parse('#access_token=a&refresh_token=b&type=magiclink')?.tokens,
+    { access_token: 'a', refresh_token: 'b' })
+  assert.equal(parse('#access_token=a')?.error, 'incomplete')
+  assert.equal(parse('#error=access_denied&error_code=otp_expired')?.error, 'otp_expired')
+  assert.equal(parse('?error_code=otp_expired')?.error, 'otp_expired')
+  assert.equal(parse('#lesson'), undefined)
+  assert.equal(parse('../words/#access_token=a&refresh_token=b'), undefined)
+})

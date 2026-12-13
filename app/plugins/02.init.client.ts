@@ -5,6 +5,7 @@ import { withAppBaseURL } from '@/core/utils/base-url'
 
 export default defineNuxtPlugin(async nuxtApp => {
   if (
+    !location.pathname.startsWith(withAppBaseURL('/phrases')) &&
     !location.href.includes('localhost') &&
     !location.href.includes('192.168') &&
     !location.href.includes('172.16') &&

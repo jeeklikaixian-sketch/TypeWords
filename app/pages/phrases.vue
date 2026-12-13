@@ -24,6 +24,9 @@ watch(signedIn, () => {
   mailMode.value = false
   editingPassword.value = false
 })
+watch(cloud.mailVerified, verified => {
+  if (verified) editingPassword.value = true
+})
 
 async function submitPassword(event: Event) {
   const form = event.currentTarget as HTMLFormElement
@@ -387,7 +390,7 @@ onBeforeUnmount(() => {
             </div>
           </section>
           <p v-if="warning" class="storage-note" role="alert">{{ warning }}</p>
-          <footer>
+          <footer id="phrase-account">
             <template v-if="cloud.enabled">
               <form v-if="!signedIn" :key="String(mailMode)" @submit.prevent="mailMode ? cloud.login(email) : submitPassword($event)">
                 <label for="sync-email">{{ mailMode ? '先用邮件验证身份，登录后在页底设置密码' : '登录以同步短语进度' }}</label>
