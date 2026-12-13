@@ -1,5 +1,5 @@
 // TypeWords Studio · original learning material, 2026-12-13 · GPL-3.0
-export const scenes = ['会议沟通', '日常安排', '购物出行'] as const
+export const scenes = ['去车站', '颜色与画画', '日常安排', '购物出行', '会议沟通'] as const
 export type Scene = (typeof scenes)[number]
 export interface Phrase {
   id: string
@@ -14,6 +14,99 @@ export interface Phrase {
 }
 
 export const library: Phrase[] = [
+  {
+    id: 'go-to-the-station',
+    scene: '去车站',
+    phrase: 'go to the station',
+    meaning: '去车站',
+    word: 'go',
+    wordMeaning: '去',
+    translation: '我每天都去车站。',
+    parts: [
+      ['主语', 'I'],
+      ['谓语', 'go'],
+      ['目的地', 'to the station'],
+      ['时间状语', 'every day.'],
+    ],
+    note: '每天都做的事，用一般现在时。主语是 I，动词用原形 go。换成“她”，就说 She goes to the station every day.',
+  },
+  {
+    id: 'walk-to-the-station',
+    scene: '去车站',
+    phrase: 'walk to the station',
+    meaning: '步行去车站',
+    word: 'walk',
+    wordMeaning: '步行',
+    translation: '我每天步行去车站。',
+    parts: [
+      ['主语', 'I'],
+      ['谓语', 'walk'],
+      ['目的地', 'to the station'],
+      ['时间状语', 'every day.'],
+    ],
+    note: 'walk 一个词就说清了“走着去”，不用再加 go。every day 表示习惯，I 后面用 walk。',
+  },
+  {
+    id: 'get-to-the-station',
+    scene: '去车站',
+    phrase: 'get to the station',
+    meaning: '到达车站',
+    word: 'get',
+    wordMeaning: '到达',
+    translation: '我八点到车站。',
+    parts: [
+      ['主语', 'I'],
+      ['谓语', 'get'],
+      ['目的地', 'to the station'],
+      ['时间状语', 'at eight.'],
+    ],
+    note: '说平常的到站时间，用一般现在时。to 指向目的地，at 指向一个时间点。八点是到站时间，出发可能更早。',
+  },
+  {
+    id: 'colour-the-door',
+    scene: '颜色与画画',
+    phrase: 'colour the door',
+    meaning: '给门上色',
+    word: 'colour',
+    wordMeaning: '给……上色',
+    translation: '我给画里的门上色。',
+    parts: [
+      ['主语', 'I'],
+      ['谓语', 'colour'],
+      ['宾语', 'the door.'],
+    ],
+    note: 'colour 也能表示动作。谁涂？I。涂什么？the door。这里说的是画里那扇门，所以用 the。',
+  },
+  {
+    id: 'a-colourful-house',
+    scene: '颜色与画画',
+    phrase: 'a colourful house',
+    meaning: '一座色彩丰富的房子',
+    word: 'colourful',
+    wordMeaning: '色彩丰富的',
+    translation: '这是一座色彩丰富的房子。',
+    parts: [
+      ['主语', 'This'],
+      ['系动词', 'is'],
+      ['表语', 'a colourful house.'],
+    ],
+    note: 'is 把眼前的东西和它的名称连起来。house 是一座房子，前面用 a。colourful 放在 house 前面，说明它是什么样的。',
+  },
+  {
+    id: 'a-watercolour',
+    scene: '颜色与画画',
+    phrase: 'a watercolour',
+    meaning: '一幅水彩画',
+    word: 'watercolour',
+    wordMeaning: '水彩画',
+    translation: '这是一幅水彩画。',
+    parts: [
+      ['主语', 'This'],
+      ['系动词', 'is'],
+      ['表语', 'a watercolour.'],
+    ],
+    note: 'This 指眼前这幅画。watercolour 在这里指一件作品，可以数，所以一幅用 a watercolour。',
+  },
   {
     id: 'take-notes',
     scene: '会议沟通',

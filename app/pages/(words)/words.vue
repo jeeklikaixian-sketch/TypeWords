@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MeaningLab from '@/features/phrases/MeaningLab.vue'
 import { useBaseStore } from '@/core/stores/base.ts'
 import { useRouter } from 'vue-router'
 import {
@@ -768,6 +769,12 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <details class="card" style="margin-bottom: 12px">
+      <summary style="cursor:pointer">单词家族 · colour　<span style="font-size:13px">英式拼写 /ˈkʌlə/ · 颜色，给……上色</span></summary>
+      <MeaningLab :trip="false" :initial="1" />
+      <NuxtLink to="/phrases/?lesson=colour-the-door">用 colour 练短语和句子 →</NuxtLink>
+    </details>
 
     <div class="card flex flex-col md:flex-row gap-4 xl:gap-20 p-4 md:p-6">
       <div class="flex-1 flex flex-col gap-3 min-w-0">

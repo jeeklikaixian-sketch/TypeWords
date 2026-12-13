@@ -613,3 +613,7 @@ form label {
 .study-pane footer { overflow-wrap: anywhere; }
 .study-pane footer button { color: #245bbd; margin-right: 10px; min-height: 44px; }
 .study-pane footer [role=status] { display: block; margin: 6px 0; font-size: 14px; overflow-wrap: anywhere; }
+.word-match { padding: 0 12px 8px; }
+.word-match summary { cursor:pointer; color:var(--blue); padding:10px 0; font-weight:600; }
+.word-match small { color:var(--muted); display:block; }
+.word-match li button { padding-inline:0; }

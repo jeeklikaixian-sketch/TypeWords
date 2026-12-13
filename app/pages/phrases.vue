@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { get } from 'idb-keyval'
+import { SAVE_DICT_KEY, DictId } from '@/core/config/env'
+import { useBaseStore, type BaseState } from '@/core/stores/base'
+import MeaningLab from '@/features/phrases/MeaningLab.vue'
+import { recommendations } from '@/features/phrases/links'
 // TypeWords Studio · 2026-12-13 · GPL-3.0
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { library, scenes, type Scene } from '@/features/phrases/library'
@@ -80,7 +85,27 @@ watch([ready, () => route.query.lesson], ([loaded, id]) => {
   const { lesson, ...remaining } = route.query
   void router.replace({ query: remaining, hash: route.hash })
 })
+const wordStore = useBaseStore()
+const matches = ref<ReturnType<typeof recommendations>>([])
+const historyMessage = ref('正在读取本机单词记录…')
+async function readVocabulary() {
+  try {
+    const raw = await get<string>(SAVE_DICT_KEY.key)
+    const data: BaseState = raw ? JSON.parse(raw).val : wordStore.$state
+    const known = data.word.bookList.find(book => book.id === DictId.wordKnown || book.enName === DictId.wordKnown)
+    matches.value = recommendations(data.fsrsData ?? {}, (known?.words ?? []).map(item => item.word))
+    historyMessage.value = matches.value.length ? '按本机复习记录和熟词表匹配，今天练过的优先。' : '暂无匹配。可先练下面的基础场景。'
+  } catch {
+    historyMessage.value = '暂时读不到本机单词记录，仍可按场景练习。'
+  }
+}
+onMounted(() => {
+  void readVocabulary()
+  window.addEventListener('focus', readVocabulary)
+})
+onBeforeUnmount(() => window.removeEventListener('focus', readVocabulary))
 const groups = scenes.map(scene => ({ scene, entries: library.filter(entry => entry.scene === scene) }))
+const positionInScene = computed(() => library.filter(row => row.scene === item.value.scene).findIndex(row => row.id === item.value.id))
 const modeKeys = Object.keys(modeLabels) as Mode[]
 const directoryOpen = ref(false)
 const reveal = ref(false)
@@ -207,6 +232,15 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div id="scene-list" class="scene-list" :class="{ open: directoryOpen }">
+            <details class="word-match">
+              <summary>我的已学词 · {{ matches.length }}</summary>
+              <small>{{ historyMessage }}</small>
+              <ul><li v-for="match in matches" :key="match.row.id">
+                <button @click="chooseItem(match.row.id)">
+                  {{match.today ? '今日' : '已学'}} · {{ current.mode === 'copy' ? match.row.phrase : match.row.meaning }}
+                </button>
+              </li></ul>
+            </details>
             <section v-for="group in groups" :key="group.scene">
               <button
                 class="scene"
@@ -389,6 +423,8 @@ onBeforeUnmount(() => {
               ><button v-for="row in related" :key="row.id" @click="chooseItem(row.id)">{{ row.phrase }} ↗</button>
             </div>
           </section>
+          <MeaningLab v-if="hasAnswer && (item.scene === '去车站' || item.scene === '颜色与画画')" :key="item.id"
+            :trip="item.scene === '去车站'" :initial="positionInScene" />
           <p v-if="warning" class="storage-note" role="alert">{{ warning }}</p>
           <footer id="phrase-account">
             <template v-if="cloud.enabled">

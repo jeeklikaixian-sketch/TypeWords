@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { british, matchingLessons } from '@/features/phrases/links'
+import MeaningLab from '@/features/phrases/MeaningLab.vue'
+
 /**
  * 单词练习外壳组件
  * 此组件负责：
@@ -310,6 +313,7 @@ useEvents([
   [ShortcutKey.CollectToDict, () => openCollectPicker({ currentTarget: collectAnchorRef.value } as any)],
   [ShortcutKey.PlayWordPronunciation, play],
 ])
+const linkedLessons = computed(() => matchingLessons(props.word.word))
 </script>
 
 <template>
@@ -465,11 +469,20 @@ useEvents([
         @wrong="emit('wrong')"
       />
     </div>
+    <div v-if="linkedLessons.length && !effective.isWordMasked && (showWordResult || practiceType === WordPracticeType.FollowWrite)" :key="word.word" class="word-links">
+      <details v-if="linkedLessons[0].scene === '颜色与画画'">
+        <summary>单词家族 · colour</summary>
+        <MeaningLab :trip="false" :initial="british(word.word) === 'watercolour' ? 2 : british(word.word) === 'colourful' ? 1 : 0" />
+      </details>
+      <NuxtLink v-for="lesson in linkedLessons" :key="lesson.id" :to="{path:'/phrases/',query:{lesson:lesson.id}}" target="_blank" rel="noopener">练搭配 · {{lesson.phrase}} ↗</NuxtLink>
+    </div>
     <WordLookupPopover />
   </div>
 </template>
 
 <style scoped lang="scss">
+.word-links {max-width:680px;margin:14px auto;font-size:15px;text-align:left;line-height:1.7}
+.word-links summary,.word-links a {cursor:pointer;color:var(--color-font-1);padding:8px;display:inline-block;text-decoration:underline}
 .typing-word {
   width: 100%;
   flex: 1;

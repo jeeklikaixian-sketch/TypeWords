@@ -42,3 +42,19 @@ test('mail return handles complete, partial and expired links only on phrase rou
   assert.equal(parse('#lesson'), undefined)
   assert.equal(parse('../words/#access_token=a&refresh_token=b'), undefined)
 })
+
+import { matchingLessons, recommendations } from '../app/features/phrases/links.ts'
+test('match British word families, preserve existing ids and keep new recommendations simple', () => {
+  assert.equal(matchingLessons('Color')[0].id, 'colour-the-door')
+  assert.equal(matchingLessons('station').length, 3)
+  assert.equal(matchingLessons('GO')[0].id, 'go-to-the-station')
+  assert.ok(library.some(row => row.id === 'take-notes'))
+  const now = new Date(2026,11,13,12)
+  const rows = recommendations({walk:{last_review:now},go:{last_review:new Date(2026,11,12)}},['color','ask'],now)
+  assert.equal(rows[0].row.word,'walk')
+  assert.equal(rows[0].today,true)
+  assert.ok(rows.some(m=>m.row.word==='colour'))
+  assert.ok(rows.every(m=>m.extra.length<=1 && m.row.scene!=='会议沟通'))
+  assert.ok(!rows.some(m=>m.row.id==='ask-for-directions'))
+  assert.deepEqual(recommendations({},[]),[])
+})
