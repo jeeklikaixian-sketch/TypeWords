@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { library, scenes, type Scene } from '@/features/phrases/library'
 import { modeLabels, type Mode } from '@/features/phrases/progress'
+import { usePhraseSync } from '@/features/phrases/usePhraseSync'
 import { usePhraseSession } from '@/features/phrases/usePhraseSession'
 import { getPracticeInputCharacterStates } from '@/core/composables/practice-words/visible-word-typing'
 import { useTTsPlayAudio } from '@/core/hooks/sound'
@@ -12,7 +13,11 @@ import { closeWordLookup, openExternalWordLookup } from '@/core/hooks/useWordLoo
 import { splitEnglishText } from '@/core/utils/wordLookup'
 
 definePageMeta({ layout: 'empty' })
-const base = useRuntimeConfig().app.baseURL
+const config = useRuntimeConfig()
+const base = config.app.baseURL
+const cloud = usePhraseSync(config.public.phraseSyncUrl, config.public.phraseSyncKey)
+const { signedIn, syncing, status } = cloud
+const email = ref('')
 useHead({
   title: '短语练习 · Phrase Studio',
   link: [
@@ -42,7 +47,7 @@ const {
   beginReview,
   submit,
   focusField,
-} = usePhraseSession()
+} = usePhraseSession(cloud)
 const route = useRoute()
 const router = useRouter()
 watch([ready, () => route.query.lesson], ([loaded, id]) => {
@@ -361,7 +366,21 @@ onBeforeUnmount(() => {
             </div>
           </section>
           <p v-if="warning" class="storage-note" role="alert">{{ warning }}</p>
-          <footer>本机学习进度<span v-if="offlineReady"> · 已可离线练习</span></footer>
+          <footer>
+            <template v-if="cloud.enabled">
+              <form v-if="!signedIn" @submit.prevent="cloud.login(email)">
+                <label for="sync-email">登录以同步短语进度</label>
+                <input id="sync-email" v-model="email" type="email" autocomplete="email" required />
+                <button type="submit">发送登录链接</button>
+              </form>
+              <div v-else>
+                <button :disabled="syncing" @click="cloud.sync">立即同步</button>
+                <button :disabled="syncing || busy" @click="cloud.logout">退出</button>
+              </div>
+              <span role="status">{{ status }}</span>
+            </template>
+            <span v-if="!signedIn">本机学习进度</span><span v-if="offlineReady"> · 已可离线练习</span>
+          </footer>
         </div>
       </div>
     </main>

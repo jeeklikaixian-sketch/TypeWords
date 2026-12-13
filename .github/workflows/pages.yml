@@ -36,6 +36,8 @@ jobs:
           NUXT_APP_BASE_URL: ${{ steps.pages.outputs.base_path }}/
           ORIGIN: ${{ steps.pages.outputs.origin }}
           NUXT_TELEMETRY_DISABLED: '1'
+          NUXT_PUBLIC_PHRASE_SYNC_URL: ${{ vars.PHRASE_SYNC_URL }}
+          NUXT_PUBLIC_PHRASE_SYNC_KEY: ${{ vars.PHRASE_SYNC_KEY }}
       - run: cp .output/public/200.html .output/public/404.html
       - uses: actions/upload-pages-artifact@v3
         with:

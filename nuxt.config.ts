@@ -130,6 +130,8 @@ export default defineNuxtConfig({
   // 运行时配置
   runtimeConfig: {
     public: {
+      phraseSyncUrl: process.env.NUXT_PUBLIC_PHRASE_SYNC_URL || '',
+      phraseSyncKey: process.env.NUXT_PUBLIC_PHRASE_SYNC_KEY || '',
       apiBase: process.env.API_BASE || 'http://localhost/',
       origin: process.env.ORIGIN || 'https://typewords.cc',
       host: process.env.HOST || 'typewords.cc',

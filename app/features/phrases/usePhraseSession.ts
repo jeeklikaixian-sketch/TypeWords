@@ -16,12 +16,16 @@ import {
 const progressKey = 'typewords-studio:phrases:progress:v1'
 const cursorKey = 'typewords-studio:phrases:cursor:v1'
 
-export function usePhraseSession() {
+export function usePhraseSession(cloud?: {
+  signedIn: { value: boolean }
+  progress: { value: Progress }
+  add: (exercise: Exercise, correct: boolean, cleanReview: boolean) => Promise<void>
+}) {
   const current = ref<Exercise>({ id: library[0].id, target: 'sentence', mode: 'copy' })
   const item = computed(() => library.find(entry => entry.id === current.value.id)!)
   const expected = computed(() => (current.value.target === 'sentence' ? example(item.value) : item.value.phrase))
   const progress = ref<Progress>({})
-  const saved = computed(() => Object.values(progress.value))
+  const saved = computed(() => Object.values(cloud?.signedIn.value ? cloud.progress.value : progress.value))
   const completed = computed(() => new Set(saved.value.filter(row => row.correct > 0).map(row => row.id)))
   const mistakes = computed(() => saved.value.filter(row => row.review && library.some(entry => entry.id === row.id)))
   const review = ref<Exercise[] | null>(null)
@@ -79,6 +83,15 @@ export function usePhraseSession() {
     result.value = right ? 'right' : 'wrong'
     busy.value = true
     try {
+      if (cloud?.signedIn.value) {
+        try {
+          await cloud.add(exercise, right, cleanReview)
+        } catch {
+          result.value = null
+          warning.value = '无法保存这次作答，请重试。'
+        }
+        return
+      }
       if (storageAvailable) {
         // IndexedDB serializes read-modify-write across tabs.
         let committed: Progress
