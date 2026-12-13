@@ -16,7 +16,7 @@ definePageMeta({ layout: 'empty' })
 const config = useRuntimeConfig()
 const base = config.app.baseURL
 const cloud = usePhraseSync(config.public.phraseSyncUrl, config.public.phraseSyncKey)
-const { signedIn, syncing, status } = cloud
+const { sending, remaining, signedIn, syncing, status } = cloud
 const email = ref('')
 useHead({
   title: '短语练习 · Phrase Studio',
@@ -370,8 +370,10 @@ onBeforeUnmount(() => {
             <template v-if="cloud.enabled">
               <form v-if="!signedIn" @submit.prevent="cloud.login(email)">
                 <label for="sync-email">登录以同步短语进度</label>
-                <input id="sync-email" v-model="email" type="email" autocomplete="email" required />
-                <button type="submit">发送登录链接</button>
+                <input id="sync-email" :disabled="sending" v-model="email" type="email" autocomplete="email" required />
+                <button type="submit" :disabled="sending || remaining > 0">
+                  {{ sending ? '发送中…' : remaining > 60 ? Math.ceil(remaining / 60) + ' 分钟后可重试' : remaining ? remaining + ' 秒后可重试' : '发送登录链接' }}
+                </button>
               </form>
               <div v-else>
                 <button :disabled="syncing" @click="cloud.sync">立即同步</button>

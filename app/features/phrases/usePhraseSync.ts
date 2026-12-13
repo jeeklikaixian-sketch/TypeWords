@@ -24,6 +24,12 @@ export function usePhraseSync(url: string, publishableKey: string) {
   const session = shallowRef<Session | null>(null)
   const rows = ref<Attempt[]>([])
   const status = ref('')
+  if (client) {
+    const params = new URLSearchParams(location.hash.slice(1))
+    const code = params.get('error_code') || new URLSearchParams(location.search).get('error_code')
+    if (code || params.has('error')) status.value = code === 'otp_expired'
+      ? '登录链接已过期或已使用，请重新申请。' : '登录链接验证失败，请使用最新邮件中的链接。'
+  }
   const syncing = ref(false)
   const signedIn = computed(() => !!session.value)
   const progress = computed(() => rows.value.reduce<Progress>((value, row) => record(
@@ -86,14 +92,47 @@ export function usePhraseSync(url: string, publishableKey: string) {
     void sync()
   }
 
+  const sending = ref(false)
+  const remaining = ref(0)
+  const cooldownKey = 'typewords:mail-until:' + url
+  let until = 0
+  function tick() {
+    remaining.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+  }
+  function pause(seconds: number) {
+    until = Date.now() + seconds * 1000
+    tick()
+    try { localStorage.setItem(cooldownKey, String(until)) } catch { /* memory only */ }
+  }
+
   async function login(email: string) {
-    if (!client) return
+    if (!client || sending.value || remaining.value || session.value) return
+    sending.value = true
+    status.value = '正在发送…'
     try {
       const redirect = new URL(location.pathname, location.origin).toString()
       const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: redirect } })
-      status.value = error ? '发送失败，请核对邮箱或稍后再试' : '登录链接已发出，请查看邮箱'
+      if (session.value) return
+      if (!error) {
+        pause(60)
+        status.value = '请打开最新邮件，点「登入」，用本机 Safari 打开。'
+      } else if (error.code === 'over_email_send_rate_limit' || /email rate limit/i.test(error.message)) {
+        pause(3600)
+        status.value = '邮件额度已用完。请先查看最新邮件，如无有效链接，请一小时后再试。'
+      } else if (error.status === 429) {
+        pause(60)
+        status.value = '请求过于频繁，请先查看最新邮件，稍后再试。'
+      } else if (error.code === 'email_address_invalid') {
+        status.value = '邮件服务不接受此地址，请检查邮箱或联系管理员。'
+      } else if (!error.status) {
+        status.value = '无法连接登录服务，请检查网络后重试。'
+      } else {
+        status.value = '邮件未发出，请稍后重试（' + (error.code || error.status) + '）'
+      }
     } catch {
-      status.value = '发送失败，请检查网络后重试'
+      status.value = '无法确认发送结果，请先查看收件箱，再检查网络。'
+    } finally {
+      sending.value = false
     }
   }
 
@@ -107,13 +146,16 @@ export function usePhraseSync(url: string, publishableKey: string) {
   let cleanUp: (() => void) | undefined
   onMounted(() => {
     if (!client) return
+    try { until = Number(localStorage.getItem(cooldownKey)) || 0 } catch { /* memory only */ }
+    tick()
+    const countdown = setInterval(tick, 1000)
     let timer: ReturnType<typeof setTimeout>
     const { data } = client.auth.onAuthStateChange((_event, next) => {
       if (session.value?.user.id !== next?.user.id) rows.value = []
       session.value = next
       clearTimeout(timer)
       if (!next) {
-        status.value = ''
+        if (_event === 'SIGNED_OUT') status.value = ''
         return
       }
       const id = next.user.id
@@ -131,10 +173,11 @@ export function usePhraseSync(url: string, publishableKey: string) {
       data.subscription.unsubscribe()
       clearTimeout(timer)
       clearInterval(interval)
+      clearInterval(countdown)
       window.removeEventListener('online', sync)
       window.removeEventListener('focus', sync)
     }
   })
   onUnmounted(() => cleanUp?.())
-  return { enabled, signedIn, progress, syncing, status, add, sync, login, logout }
+  return { sending, remaining, enabled, signedIn, progress, syncing, status, add, sync, login, logout }
 }

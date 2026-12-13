@@ -607,3 +607,8 @@ form label {
   text-decoration: underline dotted;
   text-underline-offset: 0.16em;
 }
+.study-pane footer form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.study-pane footer label { width: 100%; margin: 0; }
+#sync-email { min-width: 0; max-width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; border: 1px solid #abb6c4; border-radius: 8px; }
+.study-pane footer button { min-height: 44px; }
+.study-pane footer [role=status] { display: block; margin: 6px 0; font-size: 14px; overflow-wrap: anywhere; }
