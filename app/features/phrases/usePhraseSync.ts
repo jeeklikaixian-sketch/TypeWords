@@ -105,8 +105,39 @@ export function usePhraseSync(url: string, publishableKey: string) {
     try { localStorage.setItem(cooldownKey, String(until)) } catch { /* memory only */ }
   }
 
+  const account = computed(() => session.value?.user.email ?? '')
+  const authNote = ref('')
+  const working = ref(false)
+
+  async function passwordAuth(password: string, email?: string) {
+    const setting = email === undefined
+    if (!client || working.value || sending.value || setting !== signedIn.value) return false
+    working.value = true
+    authNote.value = ''
+    try {
+      const { error } = setting
+        ? await client.auth.updateUser({ password })
+        : await client.auth.signInWithPassword({ email: email!.trim(), password })
+      if (!error) {
+        authNote.value = setting ? '密码已保存，其他设备可用同一邮箱和密码登录。' : ''
+        return true
+      }
+      if (error.status === 429) authNote.value = '尝试次数过多，请稍后再试。'
+      else if (!error.status) authNote.value = '连接失败，请检查网络。'
+      else if (error.code === 'same_password') authNote.value = '新密码与原密码相同。'
+      else if (error.code === 'weak_password') authNote.value = '密码强度不足，请换一个更长、更难猜的密码。'
+      else if (setting) authNote.value = '密码未保存，请用邮件链接重新登录后再设置。'
+      else authNote.value = '登录失败，请检查邮箱和密码。还没设置密码？请先用邮件验证。'
+    } catch {
+      authNote.value = '连接失败，请检查网络后重试。'
+    } finally {
+      working.value = false
+    }
+    return false
+  }
+
   async function login(email: string) {
-    if (!client || sending.value || remaining.value || session.value) return
+    if (!client || working.value || sending.value || remaining.value || session.value) return
     sending.value = true
     status.value = '正在发送…'
     try {
@@ -115,7 +146,7 @@ export function usePhraseSync(url: string, publishableKey: string) {
       if (session.value) return
       if (!error) {
         pause(60)
-        status.value = '请打开最新邮件，点「登入」，用本机 Safari 打开。'
+        status.value = '用 Safari 打开最新邮件里的登录链接，再到页底点「设置或修改密码」。'
       } else if (error.code === 'over_email_send_rate_limit' || /email rate limit/i.test(error.message)) {
         pause(3600)
         status.value = '邮件额度已用完。请先查看最新邮件，如无有效链接，请一小时后再试。'
@@ -151,7 +182,11 @@ export function usePhraseSync(url: string, publishableKey: string) {
     const countdown = setInterval(tick, 1000)
     let timer: ReturnType<typeof setTimeout>
     const { data } = client.auth.onAuthStateChange((_event, next) => {
-      if (session.value?.user.id !== next?.user.id) rows.value = []
+      if (session.value?.user.id !== next?.user.id) {
+        rows.value = []
+        status.value = ''
+        authNote.value = ''
+      }
       session.value = next
       clearTimeout(timer)
       if (!next) {
@@ -179,5 +214,5 @@ export function usePhraseSync(url: string, publishableKey: string) {
     }
   })
   onUnmounted(() => cleanUp?.())
-  return { sending, remaining, enabled, signedIn, progress, syncing, status, add, sync, login, logout }
+  return { account, working, authNote, passwordAuth, sending, remaining, enabled, signedIn, progress, syncing, status, add, sync, login, logout }
 }

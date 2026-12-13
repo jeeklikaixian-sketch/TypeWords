@@ -16,8 +16,29 @@ definePageMeta({ layout: 'empty' })
 const config = useRuntimeConfig()
 const base = config.app.baseURL
 const cloud = usePhraseSync(config.public.phraseSyncUrl, config.public.phraseSyncKey)
-const { sending, remaining, signedIn, syncing, status } = cloud
+const { account, working, authNote, sending, remaining, signedIn, syncing, status } = cloud
 const email = ref('')
+const mailMode = ref(false)
+const editingPassword = ref(false)
+watch(signedIn, () => {
+  mailMode.value = false
+  editingPassword.value = false
+})
+
+async function submitPassword(event: Event) {
+  const form = event.currentTarget as HTMLFormElement
+  const data = new FormData(form)
+  const password = String(data.get('password') ?? '')
+  if (signedIn.value && password !== data.get('confirm')) {
+    authNote.value = '两次密码不一致，请重新输入。'
+    return
+  }
+  if (await cloud.passwordAuth(password, signedIn.value ? undefined : email.value)) {
+    form.reset()
+    editingPassword.value = false
+  }
+}
+
 useHead({
   title: '短语练习 · Phrase Studio',
   link: [
@@ -368,17 +389,30 @@ onBeforeUnmount(() => {
           <p v-if="warning" class="storage-note" role="alert">{{ warning }}</p>
           <footer>
             <template v-if="cloud.enabled">
-              <form v-if="!signedIn" @submit.prevent="cloud.login(email)">
-                <label for="sync-email">登录以同步短语进度</label>
-                <input id="sync-email" :disabled="sending" v-model="email" type="email" autocomplete="email" required />
-                <button type="submit" :disabled="sending || remaining > 0">
-                  {{ sending ? '发送中…' : remaining > 60 ? Math.ceil(remaining / 60) + ' 分钟后可重试' : remaining ? remaining + ' 秒后可重试' : '发送登录链接' }}
+              <form v-if="!signedIn" :key="String(mailMode)" @submit.prevent="mailMode ? cloud.login(email) : submitPassword($event)">
+                <label for="sync-email">{{ mailMode ? '先用邮件验证身份，登录后在页底设置密码' : '登录以同步短语进度' }}</label>
+                <input id="sync-email" :disabled="sending || working" v-model="email" type="email" name="username" placeholder="邮箱" autocomplete="username" required />
+                <input v-if="!mailMode" type="password" name="password" autocomplete="current-password" placeholder="学习账号密码" aria-label="学习账号密码" required />
+                <button type="submit" :disabled="sending || working || (mailMode && remaining > 0)">
+                  {{ !mailMode ? (working ? '登录中…' : '密码登录') : sending ? '发送中…' : remaining > 60 ? Math.ceil(remaining / 60) + ' 分钟后可重试' : remaining ? remaining + ' 秒后可重试' : '发送登录链接' }}
+                </button>
+                <button type="button" :disabled="sending || working" @click="mailMode = !mailMode; authNote = ''; status = ''">
+                  {{ mailMode ? '返回密码登录' : '首次设置 / 忘记密码' }}
                 </button>
               </form>
               <div v-else>
+                <div>{{ account }}</div>
                 <button :disabled="syncing" @click="cloud.sync">立即同步</button>
-                <button :disabled="syncing || busy" @click="cloud.logout">退出</button>
+                <button :disabled="working" @click="editingPassword = !editingPassword; authNote = ''">{{ editingPassword ? '取消' : '设置或修改密码' }}</button>
+                <button :disabled="working || syncing || busy" @click="cloud.logout">退出</button>
+                <form v-if="editingPassword" :key="account" @submit.prevent="submitPassword">
+                  <input type="hidden" name="username" autocomplete="username" :value="account" />
+                  <input type="password" name="password" autocomplete="new-password" minlength="10" required placeholder="新密码（至少 10 位）" aria-label="新密码（至少 10 位）" />
+                  <input type="password" name="confirm" autocomplete="new-password" minlength="10" required placeholder="再输入一次新密码" aria-label="确认新密码" />
+                  <button type="submit" :disabled="working">{{ working ? '保存中…' : '保存密码' }}</button>
+                </form>
               </div>
+              <span v-if="authNote" role="status">{{ authNote }}</span>
               <span role="status">{{ status }}</span>
             </template>
             <span v-if="!signedIn">本机学习进度</span><span v-if="offlineReady"> · 已可离线练习</span>
